@@ -24,3 +24,45 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.mdx-content {
+  min-height: 10rem;
+  font-size: 0.875rem;
+}
+.mdx-content h1 { font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0; }
+.mdx-content h2 { font-size: 1.25rem; font-weight: 700; margin: 0.5rem 0; }
+.mdx-content h3 { font-size: 1.1rem; font-weight: 600; margin: 0.5rem 0; }
+.mdx-content ul { list-style: disc; padding-left: 1.25rem; }
+.mdx-content ol { list-style: decimal; padding-left: 1.25rem; }
+.mdx-content blockquote { border-left: 3px solid #888; padding-left: 0.75rem; opacity: 0.8; }
+.mdx-content a { color: #3b82f6; text-decoration: underline; }
+.mdx-content code { font-family: var(--font-geist-mono), monospace; background: rgba(128,128,128,0.2); padding: 0 0.25rem; border-radius: 3px; }
+
+.gantt-md {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.gantt-md.dark-editor.dark-editor {
+  --basePageBg: #0a0a0a;
+  --baseBg: #1f1f23;
+  --baseBgHover: #2a2a30;
+}
+.gantt-md [role="toolbar"] {
+  flex-wrap: wrap;
+  border-radius: 0;
+}
+.mdx-content { line-height: 1.5; }
+.mdx-content p { margin: 0.25rem 0; }
+.mdx-content li { margin: 0.125rem 0; }
+
+.gantt-md-select {
+  margin: 0 0.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: inherit;
+  color-scheme: light dark;
+}

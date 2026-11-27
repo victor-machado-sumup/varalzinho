@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { Block, GanttState } from "./types";
 import {
@@ -12,6 +13,11 @@ import {
   todayIso,
   weekdayLetter,
 } from "./date";
+
+const MarkdownField = dynamic(() => import("./MarkdownField"), {
+  ssr: false,
+  loading: () => <div className="h-40 rounded border opacity-50" />,
+});
 
 const COL = 32;
 const ROW_H = 56;
@@ -49,10 +55,12 @@ export default function GanttApp() {
   const [activeProject, setActiveProject] = useState("p1");
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<Drag | null>(null);
-  const [panelW, setPanelW] = useState(288);
+  const [panelW, setPanelW] = useState(432);
   const dragRef = useRef<Drag | null>(null);
   const tracksRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Load on mount (client only, avoids hydration mismatch).
@@ -89,10 +97,31 @@ export default function GanttApp() {
     );
   }, [today, rangeStart]);
 
+  // Close the side panel when clicking outside the chart and the panel.
+  useEffect(() => {
+    if (!selected) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!(t instanceof Element)) return;
+      if (contentRef.current?.contains(t) || asideRef.current?.contains(t)) return;
+      // Clicks on the chart's scrollbars shouldn't close the panel.
+      const sc = scrollRef.current;
+      if (sc && t === sc) {
+        const r = sc.getBoundingClientRect();
+        if (e.clientX > r.left + sc.clientWidth || e.clientY > r.top + sc.clientHeight) return;
+      }
+      // Editor popups (link dialog etc.) are rendered in portals outside the panel.
+      if (t.closest(".mdxeditor-popup-container, [role='dialog'], [data-radix-popper-content-wrapper]")) return;
+      setSelected(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [selected]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA") return;
+      if (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.isContentEditable) return;
       if ((e.key === "Delete" || e.key === "Backspace") && selected) {
         setState((s) => ({ ...s, blocks: s.blocks.filter((b) => b.id !== selected) }));
         setSelected(null);
@@ -347,7 +376,7 @@ export default function GanttApp() {
 
       <div className="flex min-h-0 flex-1">
       <div ref={scrollRef} className="relative flex-1 overflow-auto">
-        <div style={{ width: LABEL_W + tracksW }}>
+        <div ref={contentRef} style={{ width: LABEL_W + tracksW }}>
           {/* Header */}
           <div className="sticky top-0 z-20 flex bg-background" style={{ height: HEADER_H }}>
             <div
@@ -475,6 +504,7 @@ export default function GanttApp() {
       </div>
       {sel && (
         <aside
+          ref={asideRef}
           className="relative flex shrink-0 flex-col gap-3 overflow-auto border-l border-black/10 p-4 text-sm dark:border-white/15"
           style={{ width: panelW }}
         >
@@ -509,15 +539,14 @@ export default function GanttApp() {
               onChange={(e) => update(sel.id, { title: e.target.value })}
             />
           </label>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             Description
-            <textarea
+            <MarkdownField
+              key={sel.id}
               value={sel.description ?? ""}
-              rows={8}
-              className="rounded border bg-transparent px-2 py-1"
-              onChange={(e) => update(sel.id, { description: e.target.value })}
+              onChange={(md) => update(sel.id, { description: md })}
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1">
             Project
             <select
