@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { Block, GanttState } from "./types";
+import LoginForm from "./LoginForm";
+import { useRemoteSync } from "./useRemoteSync";
 import {
   addDays,
   dayNum,
@@ -23,7 +25,6 @@ const COL = 32;
 const ROW_H = 56;
 const LABEL_W = 180;
 const HEADER_H = 56;
-const STORAGE_KEY = "varalzinho-gantt-v1";
 const PALETTE = [
   "#3b82f6", "#ef4444", "#22c55e", "#f59e0b",
   "#a855f7", "#14b8a6", "#ec4899", "#64748b",
@@ -61,28 +62,15 @@ export default function GanttApp() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [hydrated, setHydrated] = useState(false);
+  const sync = useRemoteSync(state, (s) => {
+    setState(s);
+    if (s.projects[0]) setActiveProject(s.projects[0].id);
+  });
 
-  // Load on mount (client only, avoids hydration mismatch).
   useEffect(() => {
-    const t = todayIso();
-    const raw = localStorage.getItem(STORAGE_KEY);
-    /* eslint-disable react-hooks/set-state-in-effect */
-    if (raw) {
-      try {
-        const s = JSON.parse(raw) as GanttState;
-        setState(s);
-        if (s.projects[0]) setActiveProject(s.projects[0].id);
-      } catch {}
-    }
-    setToday(t);
-    setHydrated(true);
-    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(todayIso());
   }, []);
-
-  useEffect(() => {
-    if (hydrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state, hydrated]);
 
   const rangeStart = today ? monthStart(today, -1) : null;
   const totalDays =
@@ -131,7 +119,10 @@ export default function GanttApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selected]);
 
-  if (!today || !rangeStart) return <div className="p-6 text-sm">Loading…</div>;
+  if (sync.phase === "login")
+    return <LoginForm initialError={sync.message} onSubmit={sync.login} />;
+  if (!today || !rangeStart || sync.phase === "loading")
+    return <div className="p-6 text-sm">Loading…</div>;
 
   const days = Array.from({ length: totalDays }, (_, i) => addDays(rangeStart, i));
   const months: { label: string; count: number }[] = [];
@@ -316,6 +307,27 @@ export default function GanttApp() {
           Today
         </button>
         <span className="opacity-60">Draw: drag on a row with the active project (radio) selected.</span>
+        <span className="ml-auto flex items-center gap-3">
+          <span
+            className={sync.status === "error" ? "text-red-500" : "opacity-60"}
+            title={sync.message ?? undefined}
+          >
+            {
+              {
+                saved: "Saved",
+                dirty: "Unsaved changes",
+                saving: "Saving…",
+                error: `Save failed${sync.message ? `: ${sync.message}` : ""}`,
+              }[sync.status]
+            }
+          </span>
+          <button
+            className="rounded border px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10"
+            onClick={sync.logout}
+          >
+            Sign out
+          </button>
+        </span>
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-black/10 p-3 text-sm dark:border-white/15">
