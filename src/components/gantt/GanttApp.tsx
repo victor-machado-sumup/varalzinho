@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { Block, GanttState } from "./types";
 import LoginForm from "./LoginForm";
+import AddProjectDialog from "./AddProjectDialog";
 import { useRemoteSync } from "./useRemoteSync";
 import {
   addDays,
@@ -21,6 +22,7 @@ const MarkdownField = dynamic(() => import("./MarkdownField"), {
   loading: () => <div className="h-40 rounded border opacity-50" />,
 });
 
+const JIRA_BASE = "https://sumupteam.atlassian.net";
 const COL = 32;
 const ROW_H = 56;
 const LABEL_W = 180;
@@ -56,6 +58,7 @@ export default function GanttApp() {
   const [activeProject, setActiveProject] = useState("p1");
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<Drag | null>(null);
+  const [addingProject, setAddingProject] = useState(false);
   const [panelW, setPanelW] = useState(432);
   const dragRef = useRef<Drag | null>(null);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -271,6 +274,18 @@ export default function GanttApp() {
 
   return (
     <div className="flex h-screen flex-col">
+      {addingProject && (
+        <AddProjectDialog
+          usedKeys={state.projects.flatMap((p) => (p.epicKey ? [p.epicKey] : []))}
+          onCancel={() => setAddingProject(false)}
+          onSubmit={({ name, epicKey, color }) => {
+            const p = { id: uid(), name, epicKey, color: color ?? PALETTE[state.projects.length % PALETTE.length] };
+            setState((s) => ({ ...s, projects: [...s.projects, p] }));
+            setActiveProject(p.id);
+            setAddingProject(false);
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3 border-b border-black/10 p-3 text-sm dark:border-white/15">
         <strong>Gantt</strong>
         <button
@@ -286,11 +301,7 @@ export default function GanttApp() {
         </button>
         <button
           className="rounded border px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10"
-          onClick={() => {
-            const p = { id: uid(), name: `Project ${state.projects.length + 1}`, color: PALETTE[state.projects.length % PALETTE.length] };
-            setState((s) => ({ ...s, projects: [...s.projects, p] }));
-            setActiveProject(p.id);
-          }}
+          onClick={() => setAddingProject(true)}
         >
           + Project
         </button>
@@ -355,16 +366,28 @@ export default function GanttApp() {
                 }))
               }
             />
-            <input
-              value={p.name}
-              className="w-28 bg-transparent outline-none"
-              onChange={(e) =>
-                setState((s) => ({
-                  ...s,
-                  projects: s.projects.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)),
-                }))
-              }
-            />
+            <div className="flex flex-col leading-tight">
+              {p.epicKey && (
+                <a
+                  href={`${JIRA_BASE}/browse/${p.epicKey}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[10px] underline opacity-70 hover:opacity-100"
+                >
+                  {p.epicKey}
+                </a>
+              )}
+              <input
+                value={p.name}
+                className="w-80 bg-transparent outline-none"
+                onChange={(e) =>
+                  setState((s) => ({
+                    ...s,
+                    projects: s.projects.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)),
+                  }))
+                }
+              />
+            </div>
             <button
               title="Double click to delete project (and its blocks)"
               className="opacity-60 hover:opacity-100"

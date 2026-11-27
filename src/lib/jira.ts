@@ -113,6 +113,61 @@ export async function storeState(auth: string, state: unknown) {
   );
 }
 
+export type Epic = { key: string; summary: string; color?: string };
+
+// "Issue color" (jsw-issue-color) custom field on sumupteam.atlassian.net.
+const EPIC_COLOR_FIELD = "customfield_12516";
+
+// Hex values taken from Jira's color picker (light theme fallbacks).
+const JIRA_COLORS: Record<string, string> = {
+  purple: "#C97CF4",
+  blue: "#669DF1",
+  green: "#4BCE97",
+  teal: "#6CC3E0",
+  yellow: "#EED12B",
+  orange: "#F87168",
+  grey: "#8C8F97",
+  dark_purple: "#964AC0",
+  dark_blue: "#1868DB",
+  dark_green: "#1F845A",
+  dark_teal: "#227D9B",
+  dark_yellow: "#fca700",
+  dark_orange: "#C9372C",
+  dark_grey: "#6B6E76",
+};
+
+/** All Epics of the RCVBLS project whose status category is not Done. */
+export async function listOpenEpics(auth: string): Promise<Epic[]> {
+  const epics: Epic[] = [];
+  let nextPageToken: string | undefined;
+  do {
+    const res = await jira(auth, "/rest/api/3/search/jql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jql: "project = RCVBLS AND issuetype = Epic AND statusCategory != Done ORDER BY key DESC",
+        fields: ["summary", EPIC_COLOR_FIELD],
+        maxResults: 100,
+        nextPageToken,
+      }),
+    });
+    const data = (await res.json()) as {
+      issues: { key: string; fields: Record<string, unknown> & { summary: string } }[];
+      nextPageToken?: string;
+    };
+    for (const i of data.issues) {
+      const token = i.fields[EPIC_COLOR_FIELD];
+      epics.push({
+        key: i.key,
+        summary: i.fields.summary,
+        color: typeof token === "string" ? JIRA_COLORS[token] : undefined,
+      });
+    }
+    nextPageToken = data.nextPageToken;
+  } while (nextPageToken);
+  return epics;
+}
+
 export async function errorResponse(e: unknown) {
   if (e instanceof JiraError) {
     if (e.status === 401) {

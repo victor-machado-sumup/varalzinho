@@ -1,4 +1,4 @@
-export type Project = { id: string; name: string; color: string };
+export type Project = { id: string; name: string; color: string; epicKey?: string };
 export type Row = { id: string; label: string };
 export type Block = {
   id: string;
