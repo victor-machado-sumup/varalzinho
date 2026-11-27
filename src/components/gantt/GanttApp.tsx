@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Block, GanttState } from "./types";
 import LoginForm from "./LoginForm";
 import AddProjectDialog from "./AddProjectDialog";
+import BlockTitleField from "./BlockTitleField";
+import { useIssue } from "./epics";
 import { useRemoteSync } from "./useRemoteSync";
 import {
   addDays,
@@ -51,6 +53,14 @@ type Drag =
   | { mode: "draw"; rowId: string; anchor: number; cur: number }
   | { mode: "move"; id: string; grab: number }
   | { mode: "left" | "right"; id: string };
+
+function IssueDescription({ issueKey }: { issueKey: string }) {
+  const { data, error } = useIssue(issueKey);
+  if (error) return <div className="text-xs text-red-500">Could not load description: {error}</div>;
+  if (!data) return <div className="h-40 rounded border opacity-50" />;
+  if (!data.description) return <div className="text-xs opacity-60">No description in Jira.</div>;
+  return <MarkdownField key={data.key} readOnly value={data.description} />;
+}
 
 export default function GanttApp() {
   const [state, setState] = useState<GanttState>(initial);
@@ -565,22 +575,37 @@ export default function GanttApp() {
               ×
             </button>
           </div>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
+            {sel.issueKey && (
+              <a
+                href={`${JIRA_BASE}/browse/${sel.issueKey}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs underline opacity-70 hover:opacity-100"
+              >
+                {sel.issueKey}
+              </a>
+            )}
             Title
-            <input
+            <BlockTitleField
+              epicKey={projectById.get(sel.projectId)?.epicKey}
               value={sel.title ?? ""}
               placeholder={projectById.get(sel.projectId)?.name}
-              className="rounded border bg-transparent px-2 py-1"
-              onChange={(e) => update(sel.id, { title: e.target.value })}
+              onType={(title) => update(sel.id, { title, issueKey: undefined })}
+              onPick={(c) => update(sel.id, { title: c.summary, issueKey: c.key })}
             />
-          </label>
+          </div>
           <div className="flex flex-col gap-1">
             Description
-            <MarkdownField
-              key={sel.id}
-              value={sel.description ?? ""}
-              onChange={(md) => update(sel.id, { description: md })}
-            />
+            {sel.issueKey ? (
+              <IssueDescription issueKey={sel.issueKey} />
+            ) : (
+              <MarkdownField
+                key={sel.id}
+                value={sel.description ?? ""}
+                onChange={(md) => update(sel.id, { description: md })}
+              />
+            )}
           </div>
           <label className="flex flex-col gap-1">
             Project

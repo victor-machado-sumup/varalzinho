@@ -35,3 +35,55 @@ export function useEpics() {
   }, []);
   return { epics, error };
 }
+
+export type EpicChild = { key: string; summary: string; parentKey?: string };
+export type IssueDetails = { key: string; summary: string; description: string };
+
+// In-memory caches (cleared on page refresh).
+const childrenCache = new Map<string, Promise<EpicChild[]>>();
+const issueCache = new Map<string, Promise<IssueDetails>>();
+
+function cached<T>(map: Map<string, Promise<T>>, key: string, url: string, field: string) {
+  let p = map.get(key);
+  if (!p) {
+    p = fetch(url)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`Jira request failed (${r.status})`);
+        return ((await r.json()) as Record<string, T>)[field];
+      })
+      .catch((e) => {
+        map.delete(key);
+        throw e;
+      });
+    map.set(key, p);
+  }
+  return p;
+}
+
+export const loadChildren = (epicKey: string) =>
+  cached(childrenCache, epicKey, `/api/epics/${epicKey}/children`, "children");
+export const loadIssue = (key: string) =>
+  cached(issueCache, key, `/api/issues/${key}`, "issue");
+
+function useLoaded<T>(load: (() => Promise<T>) | null, dep: string | null) {
+  const [state, setState] = useState<{ dep: string | null; data?: T; error?: string }>({ dep });
+  useEffect(() => {
+    if (!load) return;
+    let alive = true;
+    load().then(
+      (data) => alive && setState({ dep, data }),
+      (e: Error) => alive && setState({ dep, error: e.message }),
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dep]);
+  const current = state.dep === dep ? state : { dep };
+  return { data: current.data, error: current.error };
+}
+
+export const useChildren = (epicKey: string | null) =>
+  useLoaded(epicKey ? () => loadChildren(epicKey) : null, epicKey);
+export const useIssue = (key: string | null) =>
+  useLoaded(key ? () => loadIssue(key) : null, key);

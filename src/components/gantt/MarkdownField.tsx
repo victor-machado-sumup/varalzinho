@@ -6,6 +6,7 @@ import { $createParagraphNode } from "lexical";
 import {
   applyListType$,
   BoldItalicUnderlineToggles,
+  codeBlockPlugin,
   CodeToggle,
   convertSelectionToNode$,
   CreateLink,
@@ -19,6 +20,7 @@ import {
   markdownShortcutPlugin,
   MDXEditor,
   quotePlugin,
+  tablePlugin,
   thematicBreakPlugin,
   toolbarPlugin,
   UndoRedo,
@@ -83,11 +85,12 @@ function BlockTypeDropdown() {
 
 type Props = {
   value: string;
-  onChange: (markdown: string) => void;
+  onChange?: (markdown: string) => void;
+  readOnly?: boolean;
 };
 
 /** Markdown-backed WYSIWYG. `value` is the raw markdown string that gets stored. */
-export default function MarkdownField({ value, onChange }: Props) {
+export default function MarkdownField({ value, onChange, readOnly }: Props) {
   const dark = useSyncExternalStore(
     subscribeDark,
     () => window.matchMedia("(prefers-color-scheme: dark)").matches,
@@ -98,20 +101,23 @@ export default function MarkdownField({ value, onChange }: Props) {
       className={`gantt-md ${dark ? "dark-theme dark-editor" : ""}`}
       contentEditableClassName="mdx-content"
       markdown={value}
+      readOnly={readOnly}
       onChange={(md, initialNormalize) => {
         // Ignore the normalization pass on load so stored text is never rewritten
         // unless the user actually edits.
-        if (!initialNormalize) onChange(md);
+        if (!initialNormalize) onChange?.(md);
       }}
       plugins={[
         headingsPlugin(),
         listsPlugin(),
         quotePlugin(),
         thematicBreakPlugin(),
+        codeBlockPlugin({ defaultCodeBlockLanguage: "" }),
+        tablePlugin(),
         linkPlugin(),
         linkDialogPlugin(),
         markdownShortcutPlugin(),
-        toolbarPlugin({
+        ...(readOnly ? [] : [toolbarPlugin({
           toolbarContents: () => (
             <>
               <UndoRedo />
@@ -122,7 +128,7 @@ export default function MarkdownField({ value, onChange }: Props) {
               <CreateLink />
             </>
           ),
-        }),
+        })]),
       ]}
     />
   );

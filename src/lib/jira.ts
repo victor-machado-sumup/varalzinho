@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { adfToMarkdown } from "./adf";
 
 export const JIRA_BASE = "https://sumupteam.atlassian.net";
 export const ISSUE_KEY = "RCVBLS-2170";
@@ -136,36 +137,87 @@ const JIRA_COLORS: Record<string, string> = {
   dark_grey: "#6B6E76",
 };
 
-/** All Epics of the RCVBLS project whose status category is not Done. */
-export async function listOpenEpics(auth: string): Promise<Epic[]> {
-  const epics: Epic[] = [];
+type RawIssue = { key: string; fields: Record<string, unknown> & { summary: string } };
+
+async function searchIssues(auth: string, jql: string, fields: string[]): Promise<RawIssue[]> {
+  const out: RawIssue[] = [];
   let nextPageToken: string | undefined;
   do {
     const res = await jira(auth, "/rest/api/3/search/jql", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jql: "project = RCVBLS AND issuetype = Epic AND statusCategory != Done ORDER BY key DESC",
-        fields: ["summary", EPIC_COLOR_FIELD],
-        maxResults: 100,
-        nextPageToken,
-      }),
+      body: JSON.stringify({ jql, fields, maxResults: 100, nextPageToken }),
     });
-    const data = (await res.json()) as {
-      issues: { key: string; fields: Record<string, unknown> & { summary: string } }[];
-      nextPageToken?: string;
-    };
-    for (const i of data.issues) {
-      const token = i.fields[EPIC_COLOR_FIELD];
-      epics.push({
-        key: i.key,
-        summary: i.fields.summary,
-        color: typeof token === "string" ? JIRA_COLORS[token] : undefined,
-      });
-    }
+    const data = (await res.json()) as { issues: RawIssue[]; nextPageToken?: string };
+    out.push(...data.issues);
     nextPageToken = data.nextPageToken;
   } while (nextPageToken);
-  return epics;
+  return out;
+}
+
+/** All Epics of the RCVBLS project whose status category is not Done. */
+export async function listOpenEpics(auth: string): Promise<Epic[]> {
+  const issues = await searchIssues(
+    auth,
+    "project = RCVBLS AND issuetype = Epic AND statusCategory != Done ORDER BY key DESC",
+    ["summary", EPIC_COLOR_FIELD],
+  );
+  return issues.map((i) => {
+    const token = i.fields[EPIC_COLOR_FIELD];
+    return {
+      key: i.key,
+      summary: i.fields.summary,
+      color: typeof token === "string" ? JIRA_COLORS[token] : undefined,
+    };
+  });
+}
+
+export type EpicChild = { key: string; summary: string; parentKey?: string };
+
+const keyNum = (k: string) => Number(k.split("-")[1]) || 0;
+
+/**
+ * Not-done direct children of an Epic, plus their not-done subtasks.
+ * Children that have subtasks are replaced by those subtasks.
+ */
+export async function listEpicChildren(auth: string, epicKey: string): Promise<EpicChild[]> {
+  const children = await searchIssues(
+    auth,
+    `parent = ${epicKey} AND statusCategory != Done`,
+    ["summary", "subtasks"],
+  );
+  if (!children.length) return [];
+  const hasSubtasks = (i: RawIssue) =>
+    Array.isArray(i.fields.subtasks) && i.fields.subtasks.length > 0;
+  const parents = children.filter(hasSubtasks).map((i) => i.key);
+  const subtasks = parents.length
+    ? await searchIssues(auth, `parent in (${parents.join(",")}) AND statusCategory != Done`, [
+        "summary",
+        "parent",
+      ])
+    : [];
+  const result: EpicChild[] = [
+    ...children.filter((i) => !hasSubtasks(i)).map((i) => ({ key: i.key, summary: i.fields.summary })),
+    ...subtasks.map((i) => ({
+      key: i.key,
+      summary: i.fields.summary,
+      parentKey: (i.fields.parent as { key?: string } | undefined)?.key,
+    })),
+  ];
+  return result.sort((a, b) => keyNum(a.key) - keyNum(b.key));
+}
+
+export async function getIssueDetails(auth: string, key: string) {
+  const res = await jira(auth, `/rest/api/3/issue/${key}?fields=summary,description`);
+  const data = (await res.json()) as {
+    key: string;
+    fields: { summary: string; description: unknown };
+  };
+  return {
+    key: data.key,
+    summary: data.fields.summary,
+    description: adfToMarkdown(data.fields.description),
+  };
 }
 
 export async function errorResponse(e: unknown) {
@@ -182,5 +234,6 @@ export async function errorResponse(e: unknown) {
     }
     return Response.json({ error: e.message }, { status: 502 });
   }
+  console.error("[jira] unexpected error:", e);
   return Response.json({ error: "Unexpected error" }, { status: 500 });
 }

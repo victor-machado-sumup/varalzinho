@@ -6,6 +6,7 @@ export type Block = {
   projectId: string;
   start: string; // ISO yyyy-mm-dd
   end: string; // inclusive
+  issueKey?: string; // linked Jira issue; title follows it, description comes from Jira
   title?: string;
   description?: string;
 };
