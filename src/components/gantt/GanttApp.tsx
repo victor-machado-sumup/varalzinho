@@ -25,7 +25,7 @@ const MarkdownField = dynamic(() => import("./MarkdownField"), {
 });
 
 const JIRA_BASE = "https://sumupteam.atlassian.net";
-const COL = 32;
+const BASE_COL = 32;
 const ROW_H = 56;
 const LABEL_W = 180;
 const HEADER_H = 56;
@@ -68,6 +68,8 @@ export default function GanttApp() {
   const [activeProject, setActiveProject] = useState("p1");
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<Drag | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const COL = expanded ? BASE_COL * 2 : BASE_COL;
   const [addingProject, setAddingProject] = useState(false);
   const [panelW, setPanelW] = useState(432);
   const dragRef = useRef<Drag | null>(null);
@@ -96,6 +98,8 @@ export default function GanttApp() {
       0,
       diffDays(rangeStart, today) * COL - 40,
     );
+    // Only on first render of the chart; toggling the view mode keeps its own scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, rangeStart]);
 
   // Close the side panel when clicking outside the chart and the panel.
@@ -326,6 +330,18 @@ export default function GanttApp() {
           }}
         >
           Today
+        </button>
+        <button
+          className="rounded border px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10"
+          onClick={() => {
+            const sc = scrollRef.current;
+            const ratio = expanded ? 0.5 : 2;
+            setExpanded(!expanded);
+            // Keep the same part of the timeline in view after the width change.
+            if (sc) requestAnimationFrame(() => (sc.scrollLeft *= ratio));
+          }}
+        >
+          {expanded ? "Collapse" : "Expand"}
         </button>
         <span className="opacity-60">Draw: drag on a row with the active project (radio) selected.</span>
         <span className="ml-auto flex items-center gap-3">
