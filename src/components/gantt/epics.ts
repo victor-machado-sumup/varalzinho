@@ -83,7 +83,15 @@ function useLoaded<T>(load: (() => Promise<T>) | null, dep: string | null) {
   return { data: current.data, error: current.error };
 }
 
-export const useChildren = (epicKey: string | null) =>
-  useLoaded(epicKey ? () => loadChildren(epicKey) : null, epicKey);
+export function useChildren(epicKey: string | null) {
+  const [nonce, setNonce] = useState(0);
+  const result = useLoaded(epicKey ? () => loadChildren(epicKey) : null, epicKey && `${epicKey}#${nonce}`);
+  const refresh = () => {
+    if (!epicKey) return;
+    childrenCache.delete(epicKey);
+    setNonce((n) => n + 1);
+  };
+  return { ...result, refresh };
+}
 export const useIssue = (key: string | null) =>
   useLoaded(key ? () => loadIssue(key) : null, key);

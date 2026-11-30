@@ -174,6 +174,9 @@ export async function listOpenEpics(auth: string): Promise<Epic[]> {
 
 export type EpicChild = { key: string; summary: string; parentKey?: string };
 
+/** Not done, or in the "In production" status (Done category, but still relevant). */
+const OPEN = '(statusCategory != Done OR status = "In production")';
+
 const keyNum = (k: string) => Number(k.split("-")[1]) || 0;
 
 /**
@@ -183,7 +186,7 @@ const keyNum = (k: string) => Number(k.split("-")[1]) || 0;
 export async function listEpicChildren(auth: string, epicKey: string): Promise<EpicChild[]> {
   const children = await searchIssues(
     auth,
-    `parent = ${epicKey} AND statusCategory != Done`,
+    `parent = ${epicKey} AND ${OPEN}`,
     ["summary", "subtasks"],
   );
   if (!children.length) return [];
@@ -191,7 +194,7 @@ export async function listEpicChildren(auth: string, epicKey: string): Promise<E
     Array.isArray(i.fields.subtasks) && i.fields.subtasks.length > 0;
   const parents = children.filter(hasSubtasks).map((i) => i.key);
   const subtasks = parents.length
-    ? await searchIssues(auth, `parent in (${parents.join(",")}) AND statusCategory != Done`, [
+    ? await searchIssues(auth, `parent in (${parents.join(",")}) AND ${OPEN}`, [
         "summary",
         "parent",
       ])

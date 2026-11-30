@@ -8,23 +8,27 @@ const label = (c: EpicChild) => `${c.key} - ${c.summary}`;
 /** Title input; when `epicKey` is set it autocompletes the Epic's open children. */
 export default function BlockTitleField({
   epicKey,
+  usedKeys = [],
   value,
   placeholder,
   onType,
   onPick,
 }: {
   epicKey?: string;
+  usedKeys?: string[];
   value: string;
   placeholder?: string;
   onType: (text: string) => void;
   onPick: (child: EpicChild) => void;
 }) {
-  const { data, error } = useChildren(epicKey ?? null);
+  const { data, error, refresh } = useChildren(epicKey ?? null);
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
 
   const q = value.trim().toLowerCase();
-  const matches = (data ?? []).filter((c) => !q || label(c).toLowerCase().includes(q)).slice(0, 50);
+  const matches = (data ?? [])
+    .filter((c) => !usedKeys.includes(c.key))
+    .filter((c) => !q || label(c).toLowerCase().includes(q)).slice(0, 50);
   const pick = (c: EpicChild) => {
     onPick(c);
     setOpen(false);
@@ -38,7 +42,7 @@ export default function BlockTitleField({
         role={epicKey ? "combobox" : undefined}
         aria-expanded={epicKey ? open : undefined}
         aria-controls={epicKey ? "child-list" : undefined}
-        className="w-full rounded border bg-transparent px-2 py-1"
+        className={`w-full rounded border bg-transparent py-1 pl-2 ${epicKey ? "pr-8" : "pr-2"}`}
         onChange={(e) => {
           onType(e.target.value);
           setOpen(true);
@@ -61,6 +65,20 @@ export default function BlockTitleField({
           } else if (e.key === "Escape") setOpen(false);
         }}
       />
+      {epicKey && (
+        <button
+          type="button"
+          title="Refresh Epic issues"
+          aria-label="Refresh Epic issues"
+          className="absolute right-1 top-1 rounded px-1 opacity-70 hover:opacity-100"
+          onClick={refresh}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={!data && !error ? "animate-spin" : ""}>
+            <path d="M21 12a9 9 0 1 1-3-6.7" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
+      )}
       {epicKey && open && matches.length > 0 && (
         <ul
           id="child-list"

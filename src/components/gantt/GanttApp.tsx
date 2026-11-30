@@ -69,6 +69,7 @@ export default function GanttApp() {
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<Drag | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [drawingMode, setDrawingMode] = useState(false);
   const COL = expanded ? BASE_COL * 2 : BASE_COL;
   const [addingProject, setAddingProject] = useState(false);
   const [panelW, setPanelW] = useState(432);
@@ -343,6 +344,16 @@ export default function GanttApp() {
         >
           {expanded ? "Collapse" : "Expand"}
         </button>
+        <button
+          aria-pressed={drawingMode}
+          title="Hide the side panel while dragging and resizing blocks"
+          className={`rounded border px-2 py-1 ${
+            drawingMode ? "bg-black text-white dark:bg-white dark:text-black" : "hover:bg-black/5 dark:hover:bg-white/10"
+          }`}
+          onClick={() => setDrawingMode(!drawingMode)}
+        >
+          Drawing mode
+        </button>
         <span className="opacity-60">Draw: drag on a row with the active project (radio) selected.</span>
         <span className="ml-auto flex items-center gap-3">
           <span
@@ -563,7 +574,7 @@ export default function GanttApp() {
           </div>
         </div>
       </div>
-      {sel && (
+      {sel && !drawingMode && (
         <aside
           ref={asideRef}
           className="relative flex shrink-0 flex-col gap-3 overflow-auto border-l border-black/10 p-4 text-sm dark:border-white/15"
@@ -605,6 +616,7 @@ export default function GanttApp() {
             Title
             <BlockTitleField
               epicKey={projectById.get(sel.projectId)?.epicKey}
+              usedKeys={state.blocks.flatMap((b) => (b.issueKey ? [b.issueKey] : []))}
               value={sel.title ?? ""}
               placeholder={projectById.get(sel.projectId)?.name}
               onType={(title) => update(sel.id, { title, issueKey: undefined })}
