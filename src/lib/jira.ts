@@ -190,8 +190,16 @@ export async function listEpicChildren(auth: string, epicKey: string): Promise<E
     ["summary", "subtasks"],
   );
   if (!children.length) return [];
-  const hasSubtasks = (i: RawIssue) =>
-    Array.isArray(i.fields.subtasks) && i.fields.subtasks.length > 0;
+  // A lone "Triage" subtask doesn't count: keep the parent, hide the subtask.
+  const hasSubtasks = (i: RawIssue) => {
+    const subs = i.fields.subtasks;
+    if (!Array.isArray(subs) || subs.length === 0) return false;
+    if (subs.length === 1) {
+      const title = (subs[0] as { fields?: { summary?: string } })?.fields?.summary;
+      if (title?.trim() === "Triage") return false;
+    }
+    return true;
+  };
   const parents = children.filter(hasSubtasks).map((i) => i.key);
   const subtasks = parents.length
     ? await searchIssues(auth, `parent in (${parents.join(",")}) AND ${OPEN}`, [

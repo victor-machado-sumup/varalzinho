@@ -274,6 +274,12 @@ export default function GanttApp() {
         background: color,
       }}
     >
+      {id && !state.blocks.find((b) => b.id === id)?.issueKey && (
+        <span
+          title="Not linked to a Jira issue"
+          className="pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500"
+        />
+      )}
       {id && (
         <div data-edge="left" className="absolute inset-y-0 left-0 w-2 cursor-ew-resize" />
       )}
